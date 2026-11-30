@@ -6,7 +6,7 @@
 |  FPT UNIVERSITY |
 | :---: |
 |  Capstone Project Document  |
-| AI-assisted Emergency Dispatch System with s Hazard Classification and Severity Scoring |
+| AI-assisted Emergency Dispatch System with Vision-Language-based Hazard Classification and Severity Scoring |
 
 | GFA26SE29 |  |
 | ----- | :---- |
@@ -17,6 +17,8 @@
 - Ho Chi Minh, 9/2026 \-
 
 **Table of Contents**
+
+[**Record of Changes	8**](#record-of-changes)
 
 [**Acknowledgement	8**](#acknowledgement)
 
@@ -358,6 +360,18 @@
 
 [3.3 Workflow 2	152](#heading=h.fu8lj9yh0qw2)
 
+# **Record of Changes** {#record-of-changes}
+
+| Date | A\* M, D | In charge | Change Description |
+| :---- | :---- | :---- | :---- |
+| **30/11/2026** | A | Pham Trung Tin | Added this Record of Changes table and the AI acronyms VLM, LoRA, QLoRA, QWK and VRAM to Definition and Acronyms; corrected the project name on the cover page. |
+| **30/11/2026** | M | Pham Trung Tin | Report 1: aligned the AI description (Overview, Objectives, Problem Statement, Significance, Scope & Limitations) with the Research Component Report: TriageVL-3B (4-bit QLoRA Qwen2.5-VL-3B-Instruct distilled from Qwen2.5-VL-72B-Instruct), served locally on a 4 GB GPU with Qwen3-VL-32B cloud fallback, and evaluated against the 72B teacher reference labels. |
+| **30/11/2026** | M | Pham Trung Tin | Report 2: replaced the 5-candidate VLM benchmark with teacher-student QLoRA distillation in Scope & Estimation, WBS 5.1/5.3, Research Objective, Sprint Roadmap, AI Model Quality & Fallback Policy (180 s timeout, Qwen3-VL-32B fallback, Unclassified state, measured RC-5 results), Training Plan, RACI 4.3 and Tools (RTX 5090 + Unsloth training, RTX 3050 Ti serving); completed the response plan of Risk 2 and updated Risk 4 (data). |
+| **30/11/2026** | M | Pham Trung Tin | Report 3: updated the Qwen2.5-VL Service actor, the AI inference software interface, the AI fallback and AI latency NFRs, BR-01 (Level 0 hard negatives), BR-14 (Level 1–2 unit rule), BR-28, BR-30, the resilient integration policy, MSG22 and the AISeverityScore field to match the Research Component Report. |
+| **30/11/2026** | M | Pham Trung Tin | Report 5: updated the AI test scope, the AI timeout constraint (180 s, Qwen3-VL-32B fallback), the chaos-test and AI integration fallback target, the AI tester responsibility and the Local AI GPU Server / Cloud AI fallback test environment. |
+
+*\*A \- Added   M \- Modified   D \- Deleted*
+
 # **Acknowledgement** {#acknowledgement}
 
 We would like to express our deepest gratitude and appreciation to our project supervisor, Mr. Le Nhat Tung, for his continuous guidance, valuable feedback, and enthusiastic support throughout the development of the Capstone Project — "AI-assisted emergency dispatch system with vision-language-based hazard classification and severity scoring". His insightful advice and rigorous academic standards have helped us systematically shape our system architecture, test methodologies, and software quality assurance processes.   We also extend our sincere appreciation to the lecturers and faculty members of the Department of Software Engineering at FPT University for providing us with essential knowledge, practical engineering principles, and a professional academic environment.   Finally, we want to thank all five members of our project team—Le Quoc Huy, Nguyen Minh Tan, Pham Trung Tin, Ho Minh Nghia, and Vo Hai Hao—for their dedication, relentless effort, and close collaboration in designing, developing, and validating this emergency response and dispatch platform. 
@@ -377,6 +391,11 @@ We would like to express our deepest gratitude and appreciation to our project s
 | UAT | User Acceptance Test |
 | UC | Use Case |
 | API | Application Program Interface |
+| VLM | Vision-Language Model |
+| LoRA | Low-Rank Adaptation |
+| QLoRA | Quantized Low-Rank Adaptation (4-bit NormalFloat base + LoRA adapters) |
+| QWK | Quadratic Weighted Kappa |
+| VRAM | Video Random Access Memory (GPU memory) |
 
 # **I. Project Introduction** {#i.-project-introduction}
 
@@ -393,7 +412,7 @@ We would like to express our deepest gratitude and appreciation to our project s
 
 The project designs and develops a closed-loop, real-time emergency coordination and dispatch platform tailored for High-Tech Parks (HTP). The platform connects on-site workers/citizens, the Park Security & Incident Command Center, and internal mobile rescue/patrol units via a shared geolocation-based workflow (GIS).
 
-Through a dedicated mobile client, Citizen can report urgent incidents (Fires and internal Transport Collisions/Accidents) via a One-Touch SOS button with attached scene imagery, as well as submit auxiliary reports on internal traffic bottlenecks. The core differentiator of the system is the integration of a Vision-Language Model (Qwen2.5-VL) to automatically parse incoming media, identify hazard categories (\#Fire, \#Accident, \#Traffic\_Jam), and assign an objective severity rating (Level 0–3 for emergencies). Operating under a Human-in-the-Loop paradigm, the Command Center web dashboard equips dispatch operators with AI-assisted pre-filtering, a prioritized incident queue, real-time fleet tracking, and automated nearest-available or load-aware dispatch matching to accelerate on-scene arrival and optimize road clearance.
+Through a dedicated mobile client, Citizen can report urgent incidents (Fires and internal Transport Collisions/Accidents) via a One-Touch SOS button with attached scene imagery, as well as submit auxiliary reports on internal traffic bottlenecks. The core differentiator of the system is the integration of TriageVL-3B, a Vision-Language Model distilled from Qwen2.5-VL-72B-Instruct into a 4-bit QLoRA Qwen2.5-VL-3B-Instruct that runs on a local 4 GB GPU, to automatically parse incoming media, identify hazard categories (\#Fire, \#Accident, \#Traffic\_Jam), and suggest a severity rating (Level 1–3 for emergencies, Level 0 for non-emergencies). Operating under a Human-in-the-Loop paradigm, the Command Center web dashboard equips dispatch operators with AI-assisted pre-filtering, a prioritized incident queue, real-time fleet tracking, and automated nearest-available or load-aware dispatch matching to accelerate on-scene arrival and optimize road clearance.
 
 ## **2\. Project Background** {#2.-project-background}
 
@@ -415,17 +434,17 @@ This project was conceived to address this operational challenge by deploying a 
 
 ## **3\. Project Objective** {#3.-project-objective}
 
-The overarching objective of this project is to build and evaluate a real-time, AI-assisted emergency dispatch and coordination platform for High-Tech and Industrial Parks that leverages Qwen2.5-VL to streamline incident verification, prioritize high-risk events, and optimize rescue unit allocation.
+The overarching objective of this project is to build and evaluate a real-time, AI-assisted emergency dispatch and coordination platform for High-Tech and Industrial Parks that leverages a locally deployed, distilled Qwen2.5-VL model (TriageVL-3B) to streamline incident verification, prioritize high-risk events, and optimize rescue unit allocation.
 
 Specific project objectives include:
 
 * Citizen/Worker Mobile Application: Develop a responsive mobile client featuring a One-Touch SOS button for emergency reporting (Fires and Accidents) with automatic GPS acquisition and photo/video upload, live ETA/responder tracking, and an auxiliary traffic jam reporting utility.  
-* Multimodal AI Evaluation & Pipeline Integration: Integrate and evaluate a Vision-Language Model (Qwen2.5-VL) to classify core hazards (\#Fire, \#Accident), detect internal traffic bottlenecks (\#Traffic\_Jam), and generate standardized severity ratings (Level 0 to Level 3\) from scene media.  
+* Multimodal AI Evaluation & Pipeline Integration: Distill, integrate and evaluate a Vision-Language Model (TriageVL-3B: Qwen2.5-VL-3B-Instruct fine-tuned with 4-bit QLoRA on Qwen2.5-VL-72B-Instruct teacher labels) to classify core hazards (\#Fire, \#Accident), detect internal traffic bottlenecks (\#Traffic\_Jam), and generate standardized severity ratings (Level 0 to Level 3\) from scene media.  
 * Command Center Web Dashboard: Engineer an interactive web dashboard for dispatch operators with a WebSocket-driven real-time live map, priority-ranked incident queue, congestion marker overlays, and semi-automated dispatching controls.  
 * Intelligent Dispatch Heuristics: Implement and benchmark dispatch heuristics (Nearest-Available vs. Load-Aware) to assign optimal internal patrol and rescue units within park limits.  
 * Staff Mobile Application: Build an operational mobile client for rescue and security staff to receive high-priority dispatch alarms, follow navigation avoiding reported congestion, update operational statuses (Accepted, En Route, On Scene, Resolved), and submit digital incident closure reports with visual evidence.  
 * Back-Office Administration: Implement management interfaces for guard posts, emergency assets (patrol units, mini fire engines), role-based access control (RBAC), and automated escalation rules for unacknowledged critical emergencies.  
-* Empirical & Scientific Assessment: Quantify the accuracy/F1-score and Cohen’s Kappa agreement of the VLM against human ground truth, while evaluating response-time reduction and operator dispatch decision speed compared to manual baselines.
+* Empirical & Scientific Assessment: Quantify the 7-class accuracy, Macro-F1, Cohen’s Kappa, ordinal QWK, emergency recall and under-/over-triage rates of the distilled VLM against Qwen2.5-VL-72B-Instruct teacher reference labels on a held-out test set (a human-adjudicated benchmark is planned as future work), together with JSON schema validity and inference latency on the target 4 GB GPU, while evaluating response-time reduction and operator dispatch decision speed compared to manual baselines.
 
 ## **4\. Problem Statement** {#4.-problem-statement}
 
@@ -436,13 +455,13 @@ This operational reality generates three concrete problems:
 * Inaccurate Severity Assessment & Verification Delays: Lacking objective visual data, dispatchers struggle to discern minor localized incidents from high-consequence disasters, leading to either under-response (delayed escalation for severe fires) or over-response (tying up specialized units for trivial incidents).  
 * Suboptimal Unit Dispatching & Traffic Impairment: Units are assigned without algorithmic consideration of real-time spatial positioning, existing task workloads, or sudden internal bottleneck congestions caused by container freight and shift transitions.  
 * Absence of End-to-End Operational Traceability: Field response statuses, route milestones, and scene resolution reports are handled via disjointed radio communications without structured audit trails, impairing managerial oversight and post-incident analysis.  
-* This project resolves these challenges by delivering an integrated, GIS-enabled emergency platform supported by the Qwen2.5-VL model for automated hazard classification and 3-level severity grading, ensuring that dispatchers can rapidly verify incidents, route around congestion, and mobilize internal assets effectively.
+* This project resolves these challenges by delivering an integrated, GIS-enabled emergency platform supported by the locally deployed TriageVL-3B model (distilled from Qwen2.5-VL) for automated hazard classification and 3-level severity grading, ensuring that dispatchers can rapidly verify incidents, route around congestion, and mobilize internal assets effectively.
 
 ## **5\. Significance of the Project** {#5.-significance-of-the-project}
 
 Academic & Engineering Value:
 
-* Demonstrates a real-world application of Vision-Language Models (Qwen2.5-VL) deployed for multi-label hazard detection and ordinal severity scoring (Levels 0–3) on industrial scene imagery.  
+* Demonstrates that a 72B Vision-Language Model (Qwen2.5-VL-72B-Instruct) can be distilled into a 4-bit QLoRA 3B student (TriageVL-3B) that runs on a consumer 4 GB GPU for multi-label hazard detection and ordinal severity scoring (Levels 0–3) on incident scene imagery.  
 * Provides empirical benchmarks comparing dispatch heuristics (Nearest-Available vs. Load-Aware) under simulated high-incident campus workloads.  
 * Evaluates the quantifiable latency benefits of Human-in-the-Loop AI decision support against traditional manual dispatching.
 
@@ -461,7 +480,7 @@ In Scope
 * Supported Incident Categories:  
 * Core Emergencies: Fires (workshop fires, electrical short circuits) and Accidents (internal transport collisions).  
 * Auxiliary Utility: Internal traffic congestion / bottleneck reporting (without severity scoring).  
-* AI Capabilities: Integration of Qwen2.5-VL via API to perform hazard classification (\#Fire, \#Accident, \#Traffic\_Jam) and assign severity ratings (Level 0 to Level 3 for core emergencies).  
+* AI Capabilities: Integration of TriageVL-3B (4-bit QLoRA Qwen2.5-VL-3B-Instruct) served locally through a FastAPI microservice on a 4 GB GPU, with Qwen3-VL-32B as cloud fallback, to perform hazard classification (\#Fire, \#Accident, \#Traffic\_Jam) and assign severity ratings (Level 0 to Level 3 for core emergencies).  
 * Core Application Ecosystem:  
 * Worker / Citizen Mobile Client (One-Touch SOS, traffic reporting, responder live tracking).  
 * Command Center Web Dashboard (real-time live map, priority queue, dispatch controls, congestion visualization).  
@@ -474,7 +493,7 @@ Out of Scope & Limitations
 * External & Broader Emergency Types: Does not handle municipal-level incidents outside park perimeters, nor general civil emergencies such as external crimes, natural disasters, or advanced specialized medical triage beyond internal first response.  
 * Municipal Infrastructure Integration: Excludes direct hardware-level integration with municipal 114/115 dispatch systems, municipal traffic light controllers, or vehicle-mounted IoT telemetry hardware.  
 * Human-in-the-Loop Constraint: The platform provides decision support and semi-automated recommendations; it does not autonomously dispatch rescue units without human operator verification and confirmation.  
-* Evaluation & Dataset Boundaries: The AI model is integrated via API and evaluated against a benchmarked, project-curated test dataset of industrial hazard and congestion imagery; operational performance under extreme unseen weather or severe optical distortions remains bounded by the test data distribution.  
+* Evaluation & Dataset Boundaries: The AI model (TriageVL-3B) is served locally through a FastAPI microservice and evaluated on a held-out test split of 27,030 public fire, accident and congestion images against Qwen2.5-VL-72B-Instruct teacher reference labels, not adjudicated human labels (a 600-image human-annotated benchmark is planned); operational performance under extreme unseen weather or severe optical distortions remains bounded by the test data distribution.  
 * Commercial / Payment Gateways: Private rescue billing, fee processing, or commercial invoicing workflows are excluded.
 
 # **II. Project Management Plan** {#ii.-project-management-plan}
@@ -483,7 +502,7 @@ Out of Scope & Limitations
 
 ### **1.1 Scope & Estimation** {#1.1-scope-&-estimation}
 
-The system provides a real-time emergency coordination platform tailored for High-Tech Parks (HTP) and Industrial Parks, connecting citizens / internal workers, internal security/patrol units, and the Park Incident Command Center. The operational workflow is accelerated by an applied Vision-Language AI pipeline benchmarked across 5 candidate models (Qwen2.5-VL, SmolVLM, InternVL3, Llama-3.2-Vision, Pixtral-12B) for automated incident classification (\#Fire\_Explosion, \#Traffic\_Accident, \#Traffic\_Jam) and severity scoring (Level 1–3). The scope covers four core actor roles (Citizen / Internal Worker, Command Center Dispatcher, Rescue / Patrol Unit, and Park Safety Administrator) alongside the applied AI evaluation module.
+The system provides a real-time emergency coordination platform tailored for High-Tech Parks (HTP) and Industrial Parks, connecting citizens / internal workers, internal security/patrol units, and the Park Incident Command Center. The operational workflow is accelerated by an applied Vision-Language AI pipeline built on TriageVL-3B, a Qwen2.5-VL-3B-Instruct student distilled from Qwen2.5-VL-72B-Instruct teacher labels with 4-bit QLoRA, for automated incident classification (\#Fire\_Explosion, \#Traffic\_Accident, \#Traffic\_Jam) and severity scoring (Level 1–3, Level 0 for non-emergencies). The scope covers four core actor roles (Citizen / Internal Worker, Command Center Dispatcher, Rescue / Patrol Unit, and Park Safety Administrator) alongside the applied AI evaluation module.
 
 *The software product features are broken down into Work Breakdown Structure (WBS) items, categorized by complexity level (Simple, Medium, Complex), and estimated in effort (man-days) for a 5-member engineering team over a streamlined **7-week timeline**:*
 
@@ -511,9 +530,9 @@ The system provides a real-time emergency coordination platform tailored for Hig
 | 4.3 | Role-Based Access Control (RBAC), authentication & WebSocket event broker  | Complex | 5 |
 | 4.4  | Database persistence, audit trail logs, and media safety validation pipeline  | Medium | 3 |
 | ***5*** | ***AI-1 Hazard Classification & Severity Scoring Module***  |  | ***15*** |
-| 5.1 | Image/video ingestion, validation, and multi-VLM inference pipeline integration | Complex | 5 |
+| 5.1 | Image/video ingestion, validation, and local TriageVL-3B inference pipeline integration (FastAPI) with Qwen3-VL-32B cloud fallback | Complex | 5 |
 | 5.2  | Automated hazard tag extraction (\#Fire, \#Car\_accident, etc.) & Level 1–3 scoring  | Complex | 5 |
-| 5.3 | Benchmark evaluation suite (Accuracy, F1-score per tag, weighted Cohen's Kappa)  | Medium | 5 |
+| 5.3 | Teacher-student QLoRA distillation and evaluation suite (7-class Accuracy, Macro-F1, Cohen's Kappa, QWK, under-/over-triage, JSON schema validity, latency) | Medium | 5 |
 | ***Total Estimated Effort (man-days)*** |  |  | ***70*** |
 
 Table 1 \- Scope & Estimation
@@ -522,7 +541,7 @@ Table 1 \- Scope & Estimation
 
 Technical Objective: Build and deploy a fully functional MVP of the real-time emergency dispatch platform connecting citizens / internal workers, internal security dispatchers, and field rescue units within an industrial / high-tech park setting within the 7-week timeframe, guaranteeing event-driven latency between 1–3 seconds via WebSocket.
 
-Research Objective: Empirically evaluate and fine-tune 5 Vision-Language Models (Qwen2.5-VL 2B/7B, SmolVLM-2.2B, InternVL3-2B, Llama-3.2-Vision-11B, and Pixtral-12B) on an emergency incident dataset. Deploy the champion model locally with cloud API fallback, validating against human ground truth to prove measurable reduction in dispatcher intake and triage time.
+Research Objective: Distill Qwen2.5-VL-72B-Instruct (teacher) into TriageVL-3B, a 4-bit QLoRA Qwen2.5-VL-3B-Instruct student trained on 15,000 class-balanced, teacher-labelled images, and evaluate it on held-out test images against the teacher reference labels with classification metrics (7-class accuracy, Macro-F1, Cohen's Kappa, QWK) and safety metrics (emergency recall, under-/over-triage). Deploy the student locally on a consumer 4 GB GPU (RTX 3050 Ti) with Qwen3-VL-32B cloud fallback and mandatory human verification (Research Component Report, RQ-1 and RQ-2).
 
 Engineering Standard: Deliver complete capstone deliverables (SRS, Architecture, Testing Reports, Benchmark Analysis, and Dockerized prototype) on schedule.
 
@@ -547,9 +566,9 @@ Table 2 \-Project Objectives
 | \# | Risk Description | Impact | Possibility |  Response Plans |
 | :---: | :---- | ----- | ----- | :---- |
 | 1 | Tight 7-Week Timeline Constraint (11/09 – 31/10) Delivering multi-platform clients (Citizen, Staff, Command Center) alongside AI research in 7 weeks creates severe scheduling pressure.  | High  | High | Strictly limit scope to core MVP features; exclude billing and analytics heatmaps as documented in proposal. |
-| 2 | AI Inference Latency & Hallucination Risk.Vision-Language inference may experience latency spikes (\>10s) or misclassify severity during visually ambiguous emergency situations. | High  | Medium  |  |
+| 2 | AI Inference Latency & Hallucination Risk.On the local 4 GB GPU, TriageVL-3B inference takes 17–33 s per image (26.4 s mean; \>90 s when the GPU is contended), can under-triage severity (15.5% overall, 26.0% for Accident Level 3) and can hallucinate details in its rationale. | High  | Medium  | 1\. Run AI triage asynchronously: the report enters the Operator Queue immediately and the AI suggestion is pushed via SignalR when ready. 2\. After a 180 s timeout or invalid JSON, fail over to Qwen3-VL-32B (cloud); if that also fails, mark the incident Unclassified at the top of the queue. 3\. Operators must confirm or override every AI suggestion, with a written reason, before dispatch (BR-02, BR-03). |
 | 3 | Intermittent Network Disconnection on Field Mobile Clients. Field rescue staff or reporting citizens / internal workers may lose cellular connectivity in basement areas, warehouses, or shielded facilities within the park. | Medium  | High  | 1\. Implement local storage caching (AsyncStorage/IndexedDB) to queue SOS payloads and status updates, auto-syncing upon reconnection. 2\. Implement heartbeat ping/pong checks and automatic reconnect protocols over WebSocket. |
-| 4 | Scarcity of Labeled Emergency Visual Datasets. Limited availability of standardized, multi-hazard emergency incident imagery in Vietnam for model validation within 7 weeks.  | High  | Medium  | Curate a focused benchmark dataset combining verified public rescue datasets with staged synthetic samples early in Weeks 2–3, Use multi-annotator cross-validation to establish ground truth promptly.  |
+| 4 | Scarcity of Labeled Emergency Visual Datasets. Limited availability of standardized, multi-hazard emergency incident imagery in Vietnam for model validation within 7 weeks.  | High  | Medium  | Pool 27,030 images (fires, traffic accidents, congestion and hard negatives) from public fire/smoke and traffic-accident collections, annotate them with Qwen2.5-VL-72B-Instruct as teacher, split them 78/11/11 (train/validation/test), and rebalance the training set to 1,500 images per class key (15,000 total) by down-sampling and photometric augmentation. A 600-image human-annotated benchmark is planned to validate the teacher labels.  |
 | 5 | Geospatial & Concurrent Dispatch Load Bottlenecks. Multiple concurrent SOS triggers within the pilot zone could degrade spatial query responsiveness and map rendering. | Medium  | Low  | Utilize PostgreSQL with PostGIS spatial indexes and Redis caching for active vehicle location snapshots.  Debounce GPS location pings to 3–5 second intervals to optimize bandwidth and socket server load.  |
 
 Table 3 \- Project Risks 
@@ -590,7 +609,7 @@ The project implementation spans 8 weeks and is organized into four consecutive 
 
    Backend: Incident intake pipeline (POST /api/incidents), media uploads, auxiliary traffic jam reporting (\#Traffic\_Jam), and Vision-Language AI hazard/severity scoring with fallback logic.
 
-   AI Research Track: Dataset curation, annotation pipeline, and LoRA fine-tuning setup for the 5 candidate VLMs (Qwen2.5-VL, SmolVLM, InternVL3, Llama-3.2-Vision, Pixtral-12B).
+   AI Research Track: Dataset curation (27,030 public images), teacher annotation with Qwen2.5-VL-72B-Instruct, class balancing to 15,000 training samples, and 4-bit QLoRA distillation setup (Unsloth) for the Qwen2.5-VL-3B-Instruct student (TriageVL-3B).
 
    Web: Dispatcher queue view and audio-visual alerts for incoming emergency reports.
 
@@ -608,7 +627,7 @@ The project implementation spans 8 weeks and is organized into four consecutive 
 
    Backend: Guest / Citizen / Internal Worker SOS self-cancellation with automated vehicle recall (Recall to Base), emergency contact SMS dispatch payload generation.
 
-   AI Deployment: Benchmark analysis of 5 VLMs, containerized local hosting of the selected Champion model (FastAPI / vLLM), and cloud fallback (OpenRouter API).
+   AI Deployment: Held-out test evaluation of TriageVL-3B against the 72B teacher labels, local hosting on an NVIDIA RTX 3050 Ti (4 GB VRAM, FastAPI microservice, 384 px input), and Qwen3-VL-32B cloud fallback (OpenRouter API).
 
    Cross-Platform: End-to-end integration testing across Mobile, Web, and Backend; bug fixing and performance tuning.
 
@@ -692,9 +711,9 @@ Cross-Platform End-to-End Testing: Validating complete emergency workflows withi
 
 Given the critical nature of emergency classification, the Multimodal AI module undergoes rigorous verification:
 
-Empirical Benchmark Evaluation: 5 candidate fine-tuned Vision-Language Models (Qwen2.5-VL 2B/7B, SmolVLM-2.2B, InternVL3-2B, Llama-3.2-Vision-11B, and Pixtral-12B) are evaluated against an annotated test set across Fire & Explosion, Traffic Accident, and Traffic Jam detection. The champion model is selected based on macro F1-score (target ≥ 90%), latency under 3.5 seconds, and memory footprint.
+Empirical Evaluation: The distilled TriageVL-3B model (4-bit QLoRA Qwen2.5-VL-3B-Instruct) is evaluated on held-out test images (2,873 of 2,989 scored) against Qwen2.5-VL-72B-Instruct teacher reference labels across Fire & Explosion, Traffic Accident and Traffic Jam, using 7-class accuracy, Macro-F1, Cohen's Kappa, ordinal QWK, emergency recall, under-/over-triage rates, traffic-jam F1, JSON schema validity and latency on the target RTX 3050 Ti (4 GB VRAM). Measured results: 77.10% accuracy, Macro-F1 69.5%, κ = 0.719, QWK = 0.832, 97.3% emergency recall, 99.72% schema validity, 15.5% under-triage and 26.4 s mean latency (Research Component Report, RC-5).
 
-Resilience & Fallback Policy: If local AI inference latency exceeds 3.5 seconds or encounters connection timeouts, the backend automatically fails over to the cloud multimodal API (Qwen2.5-VL via OpenRouter). If cloud fallback also fails, the incident is flagged for immediate manual triage (Level 0 / Unverified queue) under a strict Human-in-the-Loop policy.
+Resilience & Fallback Policy: AI triage runs asynchronously, so it never blocks incident intake. If local inference exceeds the 180-second backend timeout, returns invalid JSON or the GPU service is unavailable, the backend automatically fails over to the cloud multimodal API (Qwen3-VL-32B via OpenRouter). If cloud fallback also fails, the incident is marked Unclassified (Level 0) and placed at the top of the Operator Queue for immediate manual triage under a strict Human-in-the-Loop policy. Operators must confirm or override every AI suggestion, with a written reason, before any unit is dispatched.
 
 ### **2.3 Training Plan** {#2.3-training-plan}
 
@@ -705,7 +724,7 @@ Resilience & Fallback Policy: If local AI inference latency exceeds 3.5 seconds 
 | React 19 & Leaflet GIS Web Mapping | Frontend Developers | Week 1 (6 Hours)  | Prior completion of an academic project using React.js |
 | React Native & Expo Ecosystem | Frontend Developers | Week 1 (6 Hours)  | Prior experience building mobile apps with React Native |
 | API Testing with Swagger  | All Team Members | Week 1 (3 Hours)  | Prior practical experience testing RESTful APIs with Swagger. |
-| Multimodal AI Fine-Tuning & FastAPI Serving | All Team Members | Week 1 (6 Hours) | Mandatory for all members to ensure baseline fine-tuning and benchmark capabilities across individual candidate models. |
+| Multimodal AI Distillation (QLoRA / Unsloth) & FastAPI Serving | All Team Members | Week 1 (6 Hours) | Mandatory for all members to understand the teacher-student distillation pipeline, the evaluation metrics and the local FastAPI inference service. |
 
 Table 4 \- Training Plan 
 
@@ -778,9 +797,9 @@ Table 3 \- **Training Plan**
 
 | Responsibility | HuyLQ (SE182082) | NghiaHM (SE182132) | TanNM (SE182211) | TinPT (SE182207) | HaoVH (SE182170) |
 | :---- | :---: | :---: | :---: | :---: | :---: |
-| Multi-VLM Prompt Engineering & Fine-Tuning | D | D | D | D | D |
+| Teacher Rubric Prompting & QLoRA Distillation (TriageVL-3B) | D | D | D | D | D |
 | AI Evaluation Dataset Collection & Labeling | D | D | S | D | S |
-| 5 VLM Benchmark Evaluation (Precision, Recall, F1, Latency) | D | S | S | S | S |
+| TriageVL-3B Evaluation (Accuracy, Macro-F1, Kappa, QWK, Under-triage, Latency) | D | S | S | S | S |
 | AI Fallback & Resilience Policy (Polly) | S | I | D | I | D |
 | Testing Unit Testing (xUnit) | S | S | D | S | D |
 | Testing Integration Testing (API Flows) | S | S | D | S | D |
@@ -842,8 +861,8 @@ All changes are merged via Pull Requests, requiring at least one team member's r
 | **Frontend (Web)** | React.js  |
 | **Mobile App** | React Native (Client App & Staff App, cross-platform iOS/Android) |
 | **Backend** | C\# / ASP.NET Core, SignalR (real-time live map & tracking), .NET BackgroundService (Escalation Logic Engine) |
-| **AI Model Training** | Kaggle Notebooks (GPU), fine-tuning and benchmarking 5 candidate Vision-Language Models in parallel, one per team member: Qwen2.5-VL, SmolVLM-Instruct, Llama-3.2-Vision, InternVL3-2B, and PaliGemma 2, trained on a pre-labeled dataset organized by incident type and severity level (Lv1-Lv3); best-performing model selected for integration |
-| **AI Model Service** | Python, FastAPI (serving the selected fine-tuned Vision-Language Model, which classifies a submitted incident image into its incident type and severity level, Level 1-3) |
+| **AI Model Training** | 1x NVIDIA RTX 5090 (32 GB VRAM) with Unsloth (\~3.1 h): 4-bit QLoRA distillation of Qwen2.5-VL-3B-Instruct into TriageVL-3B on 15,000 class-balanced images labelled by the Qwen2.5-VL-72B-Instruct teacher (incident type, severity Level 0–3, traffic-jam flag, tags, description) |
+| **AI Model Service** | Python, FastAPI (serving TriageVL-3B on a local NVIDIA RTX 3050 Ti 4 GB GPU; returns a 5-field JSON record: incident\_type, severity\_level 0–3, traffic\_jam, tags, description), with Qwen3-VL-32B as cloud fallback |
 | **IDEs/Editors** | Antigravity  |
 | **Diagramming** | Draw.io |
 | **Documentation** | Google Docs/Sheets/Slides |
@@ -871,7 +890,7 @@ This project develops a real-time urban emergency response and dispatch manageme
 | 2 | Command Center Operator  | Personnel working in the dispatch room, responsible for managing verification and coordination workflows via a dashboard. Operators review the list of pending incidents, verify hazard tags and severity levels extracted by AI, coordinate resources on an interactive map, assign rescue units, and close cases once resolved. |
 | 3 | Rescue Staff  | Field responders operating emergency vehicles and using a dedicated mobile app. They receive dispatch notifications, navigate to the scene using GPS routing, update operational status (assignment accepted, en route, arrive at scene), and submit incident closure reports with visual evidence. |
 | 4 | System Administrator  | The system manager responsible for configuration and technical administration. Administrators configure station information, manage user accounts and role-based permissions, and establish operational rules—such as a 5-minute escalation policy for high-severity incidents. |
-| 5 | Qwen2.5-VL Service | An external multimodal AI service (combining computer vision and language capabilities) integrated into the system. This service automatically analyzes uploaded images or videos of incidents to detect types of hazards (e.g., \#Fire, \#Accident) and assign an initial severity level (Levels 1–3), thereby assisting operators with rapid verification. |
+| 5 | Qwen2.5-VL Service | A multimodal AI service (TriageVL-3B, a 4-bit QLoRA-distilled Qwen2.5-VL-3B-Instruct model hosted locally behind a FastAPI microservice, with Qwen3-VL-32B as cloud fallback) integrated into the system. This service automatically analyzes uploaded images or videos of incidents to detect types of hazards (e.g., \#Fire, \#Accident) and assign an initial severity level (Levels 1–3), thereby assisting operators with rapid verification. |
 
 ### **2.2 Use Cases** {#2.2-use-cases}
 
@@ -1496,7 +1515,7 @@ Data processing: Fetches pending incidents via GET /api/incidents/queue, applies
 | ----- | ----- | ----- | ----- | ----- |
 | IncidentID | String / UUID | Read-only Text | System | Auto-generated unique identifier following format INC-YYYYMMDD-XXXX. |
 | AITags | Array\[String\] | Tag Badge | System | Multi-label categories detected by Qwen2.5-VL: \#Fire\_Explosion, \#Traffic\_Accident, \#Traffic\_Jam. |
-| AISeverityScore | Integer (0–3) | Read-only Badge | System | Severity predicted by the model (0: Unclassified/Fallback, 1: Low, 2: Moderate, 3: Critical). |
+| AISeverityScore | Integer (0–3) | Read-only Badge | System | Severity predicted by the model (0: None / non-emergency, or Unclassified when both the local model and the cloud fallback fail; 1: Low, 2: Moderate, 3: Critical). |
 | OverrideSeverity | Integer (1–3) | Radio / Select Box | No | Dispatchers can manually correct the score. Mandatory only if OverrideReason is triggered. |
 | OverrideReason | String (255) | Text Area | Conditional | Required if OverrideSeverity \!= AISeverityScore. Length: 10–255 characters. |
 | VerificationStatus | Enum | Action Buttons | Yes | States: Pending\_Verify, Verified, Rejected\_Spam, Cancelled. Status must transition to Verified before field assignment. |
@@ -1745,7 +1764,7 @@ Comprehensive management interfaces for Stations, Vehicle Fleets, Equipment, Use
 
 **Relational Database (PostgreSQL with PostGIS)**: Managed PostgreSQL 16 database hosted on Neon Cloud; communicates via EF Core with Npgsql driver for spatial indexing and geofencing queries.
 
-**AI Vision-Language Inference Service**: A model-agnostic multimodal inference service serving the champion Vision-Language Model fine-tuned via LoRA—empirically evaluated and selected from a benchmark pool of five candidate architectures: Qwen2.5-VL (2B/7B), Pixtral-12B-2409, InternVL3-2B, SmolVLM-Instruct (2.2B), and Llama-3.2-Vision-Instruct (11B). Hosted via a containerized vLLM/FastAPI runtime, the engine is specialized for dual-event incident classification (Fire & Explosion and Traffic Accident) across three operational severity tiers plus Level 0\. Resilient fallback integration with cloud multimodal APIs (Qwen2.5-VL via OpenRouter) guarantees continuous mission-critical service availability. 
+**AI Vision-Language Inference Service**: A Python FastAPI microservice serving TriageVL-3B, a Qwen2.5-VL-3B-Instruct model distilled from Qwen2.5-VL-72B-Instruct teacher labels with 4-bit NF4 QLoRA (LoRA r = 16, 29.93M trainable parameters). It runs on a local NVIDIA RTX 3050 Ti (4 GB VRAM) with images resized to 384 px and greedy decoding capped at 150 new tokens, and returns a strict 5-field JSON record (incident\_type, severity\_level, traffic\_jam, tags, description) for dual-event incident classification (Fire & Explosion and Traffic Accident) across three operational severity tiers plus Level 0\. The backend calls it asynchronously; on a 180-second timeout, invalid JSON or service failure it falls back to the cloud multimodal API (Qwen3-VL-32B via OpenRouter), and if that also fails the incident is marked Unclassified for manual triage. 
 
 **Cloud Media Storage (Cloudinary CDN)**: High-performance cloud media management service for securely uploading, transforming, compressing, and hosting incident photos and videos over HTTPS.
 
@@ -1789,7 +1808,7 @@ This section defines the non-functional quality requirements governing the Munic
 
 **Mean Time To Repair (MTTR)**: Maximum 15 minutes for containerized automated recovery and service restart upon fatal unhandled faults.
 
-**AI Graceful Degradation & Fallback**: If the external AI vision inference service times out (\> 20s) or fails, the system automatically falls back to Severity Level 0 (Rejected / Re-verification Required) and immediately pushes the incident to the top of the Operator Queue alongside Level 3 with an urgent review badge. Dispatch operations never halt due to AI downtime.
+**AI Graceful Degradation & Fallback**: If the local AI inference service (TriageVL-3B) times out (\> 180 s), returns invalid JSON or fails, the request fails over to the cloud model (Qwen3-VL-32B); if the cloud fallback also fails, the system automatically falls back to Severity Level 0 (Unclassified / Re-verification Required) and immediately pushes the incident to the top of the Operator Queue alongside Level 3 with an urgent review badge. Dispatch operations never halt due to AI downtime.
 
 **Mobile & Web Offline Queueing**: In the event of cellular or Wi-Fi network dropout, citizen SOS reports and staff completion submissions are cached in local client storage (AsyncStorage on React Native, IndexedDB on ReactJS Web) and automatically synchronized with exponential backoff upon network reconnection.
 
@@ -1799,7 +1818,7 @@ This section defines the non-functional quality requirements governing the Munic
 
 **SOS Submission Latency**: Citizen SOS report ingestion API response time must be \< 3.0 seconds (excluding client-side media upload duration).
 
-**AI Inference Latency**: End-to-end multimodal classification response within \<= 20 seconds (YOLO11).
+**AI Inference Latency**: Local TriageVL-3B inference on the RTX 3050 Ti (4 GB VRAM, 384 px) measured 26.4 s mean (17.2–32.9 s per image). AI triage runs asynchronously so it never delays SOS intake, and any request exceeding the 180-second backend timeout fails over to the Qwen3-VL-32B cloud fallback.
 
 **Real-Time SignalR Broadcast**: Vehicle GPS coordinates and status changes must reach active connected clients within \< 500 milliseconds.
 
@@ -1871,7 +1890,7 @@ This appendix supplements the functional and non-functional requirements by deta
 
 | Rule ID | Business Rule Name | Rule Definition / Specification |
 | :---: | ----- | ----- |
-| **BR-01** | **Dual-Event 3-Level Incident Severity Classification** | Every verified incident is categorized into one of two primary emergency events: Fire & Explosion or Traffic Accident, and classified across 3 Severity Levels (1 to 3\) plus Level 0 (Rejected / Re-verification Required): **Domain 1: Fire & Explosion:**   *\- Level 1 (Minor / Incipient):* Small contained fires, sparse smoke, burning trash, dry grass/brush fires, or localized kitchen/electrical smoking already demarcated without risk of structural spread or immediate life hazard.   *\- Level 2 (Moderate / Spreading):* Fires in residential homes, individual apartments, commercial storefronts, or motor vehicles (cars, trucks) on roads; dense black smoke columns, vigorous active flames, and imminent danger of spreading to adjacent structures.   *\- Level 3 (Critical / Catastrophic):* Major fires or explosions in high-rise buildings, industrial warehouses, chemical factories, fuel/gas stations; accompanied by structural collapse or loud detonations; occupants trapped on upper floors or engulfed in toxic fumes posing critical mass-casualty life threats. Authorizes multi-unit dispatch (Fire Trucks \+ Ambulances). **Domain 2: Traffic Accident:**   *\- Level 1 (Minor Collision):* Low-speed scrapes or collisions between motorcycles/bicycles or minor vehicle body fender benders; vehicles operable or lightly damaged; victims sustain only superficial abrasions or mild shock with full self-mobility; no entrapment and minimal localized traffic congestion.   *\- Level 2 (Moderate / Severe Collision):* High-impact collisions between cars and motorbikes, head-on passenger car collisions, or vehicle rollovers; substantial vehicular deformation; casualties with severe trauma (fractures, active bleeding, loss of consciousness) requiring immediate emergency medical care but free of cabin/underbody entrapment; partial roadway obstruction.   *\- Level 3 (Critical / Mass-Casualty Disaster):* Multi-vehicle pileups involving high-occupancy buses, heavy transport trucks, container trucks, or hazardous fuel tankers; vehicles plunged into ravines or deep waterways; severely crushed vehicle cabins with multiple unconscious or critically injured victims deeply pinned requiring heavy hydraulic extrication cutters; active secondary fire/explosion or hazardous chemical leak hazards. Authorizes multi-unit dispatch (Ambulances \+ Heavy Rescue Units). **Level 0 (Rejected / Re-verification Required):** Assigned when the AI vision model detects no discernible emergency entity from either category (e.g., normal street scene, selfie, landscape, blurry/dark image, suspected false alarm) or when inference service errors out. The system never auto-cancels Level 0 incidents; the incident is automatically inserted at the absolute top of the Operator Queue with priority equal to Level 3 (Top Priority \- FIFO) for compulsory human re-verification to eliminate false-negative omissions. **Domain 3: Traffic Congestion:** Unlike incidents in Domain 1 (Fire & Explosion) and Domain 2 (Traffic Accident) which utilize a 3-level severity scale (Levels 1-3), traffic congestion incidents **DO NOT** use a level-based classification. The AI Vision Model exclusively performs an independent binary classification resulting in two possible states:  *\- State "Congested":* The multimedia evidence submitted by the citizen demonstrates high vehicle density, with traffic moving extremely slowly or at a complete standstill. The system automatically assigns the \#Traffic\_Jam tag and routes the incident to the Operator's priority queue for review and subsequent dispatch of traffic control units.  *\- State "Clear / Not Congested":* The multimedia evidence indicates normal traffic flow and clear roadways. The system records the absence of congestion factors and queues the report for the Operator to review and potentially reject as a false alarm or a situation not requiring official intervention. |
+| **BR-01** | **Dual-Event 3-Level Incident Severity Classification** | Every verified incident is categorized into one of two primary emergency events: Fire & Explosion or Traffic Accident, and classified across 3 Severity Levels (1 to 3\) plus Level 0 (Rejected / Re-verification Required): **Domain 1: Fire & Explosion:**   *\- Level 1 (Minor / Incipient):* Small contained fires, sparse smoke, burning trash, dry grass/brush fires, or localized kitchen/electrical smoking already demarcated without risk of structural spread or immediate life hazard.   *\- Level 2 (Moderate / Spreading):* Fires in residential homes, individual apartments, commercial storefronts, or motor vehicles (cars, trucks) on roads; dense black smoke columns, vigorous active flames, and imminent danger of spreading to adjacent structures.   *\- Level 3 (Critical / Catastrophic):* Major fires or explosions in high-rise buildings, industrial warehouses, chemical factories, fuel/gas stations; accompanied by structural collapse or loud detonations; occupants trapped on upper floors or engulfed in toxic fumes posing critical mass-casualty life threats. Authorizes multi-unit dispatch (Fire Trucks \+ Ambulances). **Domain 2: Traffic Accident:**   *\- Level 1 (Minor Collision):* Low-speed scrapes or collisions between motorcycles/bicycles or minor vehicle body fender benders; vehicles operable or lightly damaged; victims sustain only superficial abrasions or mild shock with full self-mobility; no entrapment and minimal localized traffic congestion.   *\- Level 2 (Moderate / Severe Collision):* High-impact collisions between cars and motorbikes, head-on passenger car collisions, or vehicle rollovers; substantial vehicular deformation; casualties with severe trauma (fractures, active bleeding, loss of consciousness) requiring immediate emergency medical care but free of cabin/underbody entrapment; partial roadway obstruction.   *\- Level 3 (Critical / Mass-Casualty Disaster):* Multi-vehicle pileups involving high-occupancy buses, heavy transport trucks, container trucks, or hazardous fuel tankers; vehicles plunged into ravines or deep waterways; severely crushed vehicle cabins with multiple unconscious or critically injured victims deeply pinned requiring heavy hydraulic extrication cutters; active secondary fire/explosion or hazardous chemical leak hazards. Authorizes multi-unit dispatch (Ambulances \+ Heavy Rescue Units). **Level 0 (Rejected / Re-verification Required):** Assigned when the AI vision model detects no discernible emergency entity from either category, i.e. non-emergency hard negatives (e.g., controlled or ceremonial flames, fire performances, normal or congested traffic without a crash, selfie, landscape, blurry/dark image, suspected false alarm), or when both the local model and the cloud fallback fail (Unclassified). The system never auto-cancels Level 0 incidents; the incident is automatically inserted at the absolute top of the Operator Queue with priority equal to Level 3 (Top Priority \- FIFO) for compulsory human re-verification to eliminate false-negative omissions. **Domain 3: Traffic Congestion:** Unlike incidents in Domain 1 (Fire & Explosion) and Domain 2 (Traffic Accident) which utilize a 3-level severity scale (Levels 1-3), traffic congestion incidents **DO NOT** use a level-based classification. The AI Vision Model exclusively performs an independent binary classification resulting in two possible states:  *\- State "Congested":* The multimedia evidence submitted by the citizen demonstrates high vehicle density, with traffic moving extremely slowly or at a complete standstill. The system automatically assigns the \#Traffic\_Jam tag and routes the incident to the Operator's priority queue for review and subsequent dispatch of traffic control units.  *\- State "Clear / Not Congested":* The multimedia evidence indicates normal traffic flow and clear roadways. The system records the absence of congestion factors and queues the report for the Operator to review and potentially reject as a false alarm or a situation not requiring official intervention. |
 | **BR-02** | **Human-in-the-Loop Principle** | AI multimodal inference serves exclusively as an advisory aid. An incident cannot be dispatched to rescue teams directly by AI. A qualified Command Center Operator must review the incident, inspect the media, and confirm or override the severity rating before the incident enters the *Verified* status eligible for dispatch. |
 | **BR-03** | **Severity Override Audit Justification** | When an Operator alters the severity score suggested by the AI model, the system must record both AiSuggestedSeverity and OperatorOverrideSeverity into the immutable audit trail along with a mandatory textual justification explaining the reason for the override. If an Operator downgrades a Level 3 incident to Level 1 or Level 0, a two-step confirmation dialogue is enforced. |
 | **BR-04** | **Mandatory GPS & Media for SOS** | Every citizen SOS report submitted via the mobile application must contain valid GPS coordinates (latitude, longitude) and at least one (1) visual media attachment (photo or video \<= 30 seconds). Text-only SOS reports are rejected because visual media is compulsory for computer vision hazard identification and triage. |
@@ -1884,7 +1903,7 @@ This appendix supplements the functional and non-functional requirements by deta
 | **BR-11** | **Load-Aware Multi-Objective Dispatch** | To prevent depletion of emergency reserves at single stations during peak hours, the system provides a Load-Aware dispatch algorithm ranking available units by composite cost balancing distance and station capacity. |
 | **BR-12** | **Dynamic Dispatch Search Radius Expansion** | The initial search radius for available rescue units is set to 10.0 kilometers. If no available units are found within this zone, the engine automatically expands the search radius by 1.5x (15.0 km, 22.5 km, up to a maximum cap of 30.0 km). If still unresolved, an immediate audio-visual alert is raised to the Operator to request inter-district mutual aid. |
 | **BR-13** | **Emergency Incident-Vehicle Type Matching** | The dispatch engine enforces capability matching based on verified event type and hazard tags: Event FireExplosion prioritizes FireTruck; Level 3 automatically recommends joint dispatch with Ambulance. Event TrafficAccident prioritizes Ambulance; Level 3 automatically recommends joint dispatch with RescueTruck equipped with hydraulic extrication cutters. Incidents tagged with drowning or flood\_rescue prioritize RescueBoat. If matching vehicles are unavailable within radius, the nearest general rescue unit is proposed with an equipment warning. |
-| **BR-14** | **Multi-Unit Simultaneous Dispatch** | For severe incidents classified as Level 3, the Operator is authorized to dispatch multiple rescue units simultaneously (up to 5 units, e.g., combining Fire Trucks and Ambulances). The parent incident status transitions to *Completed* only after all assigned units have submitted individual completion reports. |
+| **BR-14** | **Multi-Unit Simultaneous Dispatch** | For severe incidents classified as Level 3, the Operator is authorized to dispatch multiple rescue units simultaneously (up to 5 units, e.g., combining Fire Trucks and Ambulances). For Level 1–2 incidents, 1 unit is dispatched by default; dispatching extra units to a Level 2 incident requires a written reason. The parent incident status transitions to *Completed* only after all assigned units have submitted individual completion reports. |
 | **BR-15** | **Operator Concurrent Dispatch Mutual Exclusion** | When an Operator opens an incident for verification or dispatch, the incident is placed under a 2-minute soft lock (LockedByOperatorId). Other dispatchers viewing the queue see a warning badge and cannot submit conflicting verification or dispatch commands. If two operators submit concurrently, optimistic concurrency control (RowVersion) rejects the second submission with HTTP 409 Conflict. |
 | **BR-16** | **5-Minute High-Severity Escalation Rule** | If an incident with severity Level 3 or Level 0 (Reject) remains in *Pending*, *AiProcessed*, or *Dispatched* status for 5 minutes (300 seconds) without any rescue staff transitioning the assignment to *Accepted*, the background escalation daemon automatically triggers an Escalation Event: incident status changes to *Escalated*, an urgent flashing red banner appears across all Operator dashboards, and high-priority FCM push alerts are delivered to Supervisors. |
 | **BR-17** | **Level 3 Catastrophic Immediate Escalation** | For catastrophic incidents rated Level 3, the initial escalation timer is shortened to 3 minutes (180 seconds). If unaccepted after 6 minutes (double timeout), a Tier-2 Super-Escalation is triggered, broadcasting urgent SMS/Email alerts to the Station Commander and all System Administrators. |
@@ -1898,9 +1917,9 @@ This appendix supplements the functional and non-functional requirements by deta
 | **BR-25** | **Mandatory Completion Report with Proof** | Rescue staff cannot transition an assignment to *Completed* without submitting a digital completion report containing: (1) At least one (1) post-operation scene photograph, (2) A textual summary of actions taken, and (3) Number of casualties/victims assisted. |
 | **BR-26** | **Inter-Agency Field Handover Protocol** | In cases involving casualty transfer to receiving hospitals or joint jurisdiction transfer to police/fire authorities, the rescue crew leader logs the receiving institution, contact personnel, and handover timestamp directly within the mission log for multi-agency accountability. |
 | **BR-27** | **Post-Mission Vehicle Cool-Down Period** | Upon completion of an active mission, a vehicle enters an automatic 5-minute cool-down period before re-entering the Available dispatch pool. This window allows crew rest, initial equipment replenishment, and vehicle sanitization. |
-| **BR-28** | **AI Vision Inference Resilience & Fallback** | The AI Vision API call is governed by a 20-second timeout with an exponential backoff retry policy (max 3 retries: 1s, 2s, 4s). If all retries fail or if the returned JSON is unparsable, the incident automatically falls back to Severity \= 0 (Unclassified), tags \["Unclassified"\], and IsSuccess \= false. The incident is immediately pushed to the top of the Operator Queue for manual human triage. |
+| **BR-28** | **AI Vision Inference Resilience & Fallback** | The local AI inference call (TriageVL-3B) is governed by a 180-second timeout. On timeout, service failure or unparsable/invalid JSON, the request fails over to the cloud model (Qwen3-VL-32B via OpenRouter) with an exponential backoff retry policy (max 3 retries: 1s, 2s, 4s). If the cloud fallback also fails or returns unparsable JSON, the incident automatically falls back to Severity \= 0 (Unclassified), tags \["Unclassified"\], and IsSuccess \= false. The incident is immediately pushed to the top of the Operator Queue for manual human triage. |
 | **BR-29** | **AI Circuit Breaker and Auto-Bypass** | If the AI vision inference service encounters 5 consecutive failures within a 2-minute sliding window, the circuit breaker opens. For the subsequent 30 seconds, all new incoming SOS reports bypass external AI calls and are routed directly to the Operator Queue with default Level 0 classification. After 30 seconds, the circuit enters a Half-Open state to test connectivity. |
-| **BR-30** | **Immutable Raw AI Response Auditing** | The complete raw JSON string returned by the multimodal AI model, along with model identifier (e.g., qwen/qwen2.5-vl-72b-instruct) and token usage metrics, must be stored immutably in AiClassification.RawResponse to enable ongoing accuracy benchmarks (Precision, Recall, F1-Score). |
+| **BR-30** | **Immutable Raw AI Response Auditing** | The complete raw JSON string returned by the multimodal AI model, along with model identifier (e.g., TriageVL-3B for the local model or qwen/qwen3-vl-32b-instruct for the cloud fallback) and token usage metrics, must be stored immutably in AiClassification.RawResponse to enable ongoing accuracy benchmarks (Precision, Recall, F1-Score). |
 | **BR-31** | **Privacy-Preserving GPS and Medical Profile Access** | A citizen's exact GPS location and confidential medical profile (blood type, allergies, emergency contacts) are accessible exclusively to the active Operator handling the incident and the specific Rescue Staff assigned to that mission. Once the incident is marked *Closed*, access permissions for the staff expire immediately. |
 | **BR-32** | **Masking of Citizen Personally Identifiable Information** | Citizen phone numbers are masked (098\*\*\*456) on dispatcher queue screens to safeguard personal privacy. Dispatchers may click "Reveal Phone Number" when direct verbal contact is required; clicking records an audit event capturing OperatorId, Timestamp, and IncidentId. |
 | **BR-33** | **Brute-Force Account Protection** | When an account experiences five (5) consecutive failed authentication attempts, the system automatically locks the account for 15 minutes. An automated notification email with unlock instructions is dispatched to the registered address. |
@@ -1977,7 +1996,7 @@ Concurrency Protection: Core operational entities implement optimistic concurren
 
 Client-Side Offline Queue: In cases of temporary mobile network disruption, emergency SOS reports are saved to secure local device storage and automatically retried using exponential backoff intervals of 2 seconds, 4 seconds, 8 seconds, and 16 seconds once network connectivity is restored.
 
-Resilient Integration Policies: External dependencies, such as Cloudinary media uploads, Firebase push notifications, and Vision-Language AI inference, are governed by automated retry policies featuring a 20-second timeout, 3 exponential retry attempts, and a 30-second circuit breaker upon encountering 5 consecutive failures.
+Resilient Integration Policies: External dependencies, such as Cloudinary media uploads, Firebase push notifications, and Vision-Language AI inference, are governed by automated retry policies featuring a 20-second timeout (180 seconds for local Vision-Language AI inference before failing over to the Qwen3-VL-32B cloud fallback), 3 exponential retry attempts, and a 30-second circuit breaker upon encountering 5 consecutive failures.
 
 ### **5.3 Application Messages List** {#5.3-application-messages-list}
 
@@ -2006,7 +2025,7 @@ The table below catalogs all system, validation, operational, notification, and 
 | 19 | MSG19 | Toast message | Incident cancelled by citizen | Your emergency incident \#{incident\_code} has been cancelled successfully. |
 | 20 | MSG20 | Modal / Dialog | Citizen cannot cancel dispatched incident | A rescue team is already en route to your location. You cannot cancel this incident directly. Please contact the Command Center at 115\. |
 | 21 | MSG21 | Toast message | AI classification completed | AI classification completed for incident \#{incident\_code}: Severity Level {severity\_level}, Hazards: {hazard\_tags}. |
-| 22 | MSG22 | Toast message | AI inference fallback notice | AI vision analysis timed out for incident \#{incident\_code}. Incident routed to Operator Queue as Level 0 (Unclassified) for manual review. |
+| 22 | MSG22 | Toast message | AI inference fallback notice | AI vision analysis (local model and cloud fallback) failed or timed out for incident \#{incident\_code}. Incident routed to the top of the Operator Queue as Level 0 (Unclassified) for manual review. |
 | 23 | MSG23 | Toast message | Incident locked by another operator | Incident \#{incident\_code} is currently being reviewed by Operator {operator\_name}. Editing is temporarily locked. |
 | 24 | MSG24 | Modal / Dialog | Confirm severity override | Are you sure you want to override the AI suggested severity from Level {ai\_level} to Level {operator\_level}? A justification is required. |
 | 25 | MSG25 | In red, under text box | Justification required for override | Please provide a reason for overriding the AI suggested severity rating. |
@@ -2437,11 +2456,11 @@ Web CAD Dashboard & Admin Portal: Testing of the digitized GIS campus map interf
 
 Mobile Applications (Worker App & QRT Rescuer App): Cross-platform testing (iOS & Android) for features such as one-tap SOS alerts with GPS coordinates, on-site photo/video capture, indoor campus navigation, continuous GPS tracking of patrol vehicles, and the generation of shift-closure reports, including verification photos.
 
-Comprehensive evaluation of the in-house fine-tuned Vision-Language model (Custom Qwen2.5-VL) deployed on a dedicated GPU inference server (vLLM / FastAPI). Key validations include:
+Comprehensive evaluation of the in-house distilled Vision-Language model (TriageVL-3B: 4-bit QLoRA Qwen2.5-VL-3B-Instruct) deployed on a local NVIDIA RTX 3050 Ti 4 GB GPU inference server (FastAPI), with Qwen3-VL-32B as cloud fallback. Key validations include:
 
 • Multi-label hazard classification accuracy on High-Tech Park industrial emergency imagery (\#Fire, \#Accident, \#Traffic\_Jam).
 
-• Objective severity scoring alignment (Level 1 to Level 3 / Level 5).
+• Objective severity scoring alignment (Level 1 to Level 3, Level 0 for non-emergencies) with the Qwen2.5-VL-72B-Instruct teacher reference labels.
 
 • Vietnamese incident contextual summary generation quality.
 
@@ -2465,7 +2484,7 @@ Network Connectivity: All mobile devices and Web Client workstations must operat
 
 Media Constraints: File uploads to Cloudinary are strictly limited: a maximum of 10 MB for images (JPEG, PNG, WEBP) and 30 MB for videos (MP4, MOV).
 
-AI Timeout Constraint: The response time for AI models via OpenRouter is capped at 25 seconds. If this limit is exceeded, a circuit breaker is triggered, activating "Fallback Level 0" (Unclassified).
+AI Timeout Constraint: Local TriageVL-3B inference is capped at 180 seconds (measured mean 26.4 s on the RTX 3050 Ti). If this limit is exceeded, the request fails over to the Qwen3-VL-32B cloud model via OpenRouter; if the cloud call also fails, "Fallback Level 0" (Unclassified) is activated.
 
 ## Geofencing Constraint: All submitted GPS coordinates are cross-referenced against the PostGIS boundary polygon of the High-Tech Park; any coordinates falling outside this area will be flagged with a warning. {#geofencing-constraint:-all-submitted-gps-coordinates-are-cross-referenced-against-the-postgis-boundary-polygon-of-the-high-tech-park;-any-coordinates-falling-outside-this-area-will-be-flagged-with-a-warning.}
 
@@ -2483,7 +2502,7 @@ Feature 4: Rescue Staff App & Back-office Admin Management
 
 Feature 5: REST API Gateway, Real-Time WebSocket, Security & Non-Functional
 
-Feature 6: AI-assisted Hazard Classification & Severity Scoring (Qwen2.5-VL Multimodal)
+Feature 6: AI-assisted Hazard Classification & Severity Scoring (TriageVL-3B / Qwen2.5-VL Multimodal)
 
 ### **2.1 Testing Types** {#2.1-testing-types}
 
@@ -2698,12 +2717,12 @@ Technique:
 
 * Extreme Concurrency Spike via Apache JMeter: Blasting 200 to 500 concurrent virtual users within a 10-second burst against incident submission endpoints.  
 * Queue Saturation & Memory Profiling: Stressing the in-memory bounded channel (IAiAnalysisQueue) up to 1,000 pending items; verifying that AiAnalysisWorker and EscalationWorker process tasks FIFO without memory leaks or OutOfMemory exceptions.  
-* Chaos & Fault Injection: Terminating the local GPU AI microservice during peak load to verify automatic Polly Circuit Breaker tripping and seamless fallback to OpenRouter Cloud API.
+* Chaos & Fault Injection: Terminating the local GPU AI microservice during peak load to verify automatic Polly Circuit Breaker tripping and seamless fallback to the Qwen3-VL-32B cloud model (OpenRouter API).
 
 Completion Criteria:
 
 * Zero unhandled application crashes or fatal process terminations.  
-* AI pipeline circuit breaker trips upon GPU microservice unavailability and transparently routes requests to Cloud AI within \< 2.0 seconds without dropping a single SOS report.  
+* AI pipeline circuit breaker trips upon GPU microservice unavailability and transparently routes requests to the Qwen3-VL-32B cloud fallback within \< 2.0 seconds without dropping a single SOS report.  
 * Server returns HTTP 429 (Too Many Requests) or gracefully queues requests when threshold is exceeded, recovering to normal latency within 30 seconds after traffic normalizes.
 
 **2.1.13. Network Latency & End-to-End Real-Time Synchronization Testing (1–3s SLA)**
@@ -2790,7 +2809,7 @@ Completion Criteria:
 
  API & Service Integration: RESTful API controllers with Neon Serverless PostgreSQL (PostGIS geofencing queries), Cloudinary CDN multipart upload pipeline, and SignalR Core WebSocket hubs (/hubs/dispatch, /hubs/tracking, /hubs/incidents).
 
- AI Microservice Integration: Communication between backend channel worker and local FastAPI Qwen2.5-VL LoRA GPU server, with Polly circuit breaker fallback to OpenRouter Cloud API.
+ AI Microservice Integration: Communication between backend channel worker and local FastAPI TriageVL-3B (4-bit QLoRA Qwen2.5-VL-3B-Instruct) GPU server, with Polly circuit breaker fallback to the Qwen3-VL-32B cloud model (OpenRouter API).
 
 3\. System Testing: Tests the complete end-to-end emergency response lifecycle in an integrated staging environment:
 
@@ -2818,7 +2837,7 @@ The following tools support API, Rescue Staff Mobile, and Admin Back-office test
 
 | Worker/Doer  | Role | Specific Responsibilities/Comments |
 | :---- | :---- | :---- |
-| **Lê Quốc Huy** | AI Tester | \- Manage overall software testing lifecycle, test plan, milestones, and final test report consolidation. \- Design and execute test cases for **Core AI Module (Qwen2.5-VL)**: emergency hazard classification (\#Fire, \#Accident, \#Traffic\_Jam), 3-tier severity scoring (Level 1–3), and media validation / edge cases (blur, low-light, file size/format limits). \- Consolidate global defect metrics and complete the Test Statistics summary sheet. |
+| **Lê Quốc Huy** | AI Tester | \- Manage overall software testing lifecycle, test plan, milestones, and final test report consolidation. \- Design and execute test cases for **Core AI Module (TriageVL-3B, distilled Qwen2.5-VL)**: emergency hazard classification (\#Fire, \#Accident, \#Traffic\_Jam), 3-tier severity scoring (Level 1–3), and media validation / edge cases (blur, low-light, file size/format limits). \- Consolidate global defect metrics and complete the Test Statistics summary sheet. |
 | **Hồ Minh Nghĩa** | Mobile Client Tester | \- Design and execute test cases for **Citizen / Worker Mobile Client**: One-touch SOS trigger (GPS coordinate auto-acquisition, camera launch), auxiliary traffic jam reporting (zero-severity rule), real-time rescue tracking with live ETA countdown. \- Validate offline incident queue caching (AsyncStorage) and auto-sync resilience upon network reconnection. \- Provide mobile device test environment specifications for Android and iOS platforms. |
 | **Phạm Trung Tín** | Web CAD & Dispatch Tester | \- Design and execute test cases for **Command Center Web Dashboard**: real-time CAD Live Map rendering via SignalR/WebSocket, prioritized incident queue with AI-assisted severity tags. \- Validate dispatch workflows: nearest-available rescue unit recommendation, drag-and-drop / 1-click dispatch, multi-vehicle dispatching, and operator human-in-the-loop verification / override. \- Verify incident closure workflows and read-only audit trails. |
 | **Võ Hải Hào** | Rescue Mobile & Admin Tester | \- Design and execute test cases for **Rescue Staff Mobile Client**: high-priority audible siren alerts upon dispatch, real-time mission status transitions (Accepted → En Route → On Scene → Completed), turn-by-turn routing, and digital closure submission with photo evidence. \- Test **System Admin Back-office**: asset & station directory management, RBAC permission enforcement, and automated escalation rules (triggering alert when incident unhandled for 3–5 minutes). \- Document testing supporting tools (Postman, mobile test suites) and contribute to test level mappings. |
@@ -2844,8 +2863,8 @@ The following tools support API, Rescue Staff Mobile, and Admin Back-office test
 | **Emergency Push Notification Service** | Firebase Cloud Messaging (FCM) | Google | HTTP v1 |
 | **Backend API Host Server** | ASP.NET Core 9.0 Web API (Clean Architecture) | Localhost / Staging Docker | Kestrel HTTP/1.1 & HTTP/2 (Port 5000 / 7132\) |
 | **Relational Database Server** | Managed PostgreSQL 16 with PostGIS extension | Neon Cloud (AWS us-east-2) | Serverless connection pooler (SSL Mode=Require) |
-| **Local AI GPU Server** | FastAPI Microservice \+ Qwen2.5-VL-3B LoRA | Dedicated Local GPU Workstation | Python 3.13, PyTorch 2.6 cu126, NVIDIA RTX 3050 Ti 4GB |
-| **Cloud AI Failover Fallback** | Qwen2.5-VL 72B / Pixtral 12B via OpenRouter | OpenRouter Cloud API | Resilient Polly Circuit Breaker Integration |
+| **Local AI GPU Server** | FastAPI Microservice \+ TriageVL-3B (Qwen2.5-VL-3B-Instruct, 4-bit QLoRA, 384 px) | Dedicated Local GPU Workstation | Python 3.13, PyTorch 2.6 cu126, NVIDIA RTX 3050 Ti 4GB |
+| **Cloud AI Failover Fallback** | Qwen3-VL-32B via OpenRouter | OpenRouter Cloud API | Resilient Polly Circuit Breaker Integration |
 
 Notes:
 

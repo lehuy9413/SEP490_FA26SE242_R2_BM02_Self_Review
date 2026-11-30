@@ -80,7 +80,7 @@ The platform supports four primary user roles:
 * Manage user accounts and role-based permissions (Operator, Rescue Staff, Administrator).  
    *AI Module:*
 
-* **AI-1 Hazard & Traffic Classification & Severity Scoring (Core AI Module):** Utilizes a Vision-Language Model (Qwen2.5-VL API) to analyze submitted media, automatically classifying core emergency hazards into categories such as \#Fire and \#Accident while assigning a severity rating from **Level 1 to Level 3**. For the auxiliary traffic feature, the model detects the \#Traffic\_Jam tag to display map alerts without calculating severity levels. Evaluated against a benchmarked test dataset using standard classification metrics.
+* **AI-1 Hazard & Traffic Classification & Severity Scoring (Core AI Module):** Utilizes TriageVL-3B, a Vision-Language Model distilled from Qwen2.5-VL-72B-Instruct (teacher) into a 4-bit QLoRA Qwen2.5-VL-3B-Instruct (student) that runs on a local 4 GB GPU behind a FastAPI service, with Qwen3-VL-32B as cloud fallback, to analyze submitted media, automatically classifying core emergency hazards into categories such as \#Fire and \#Accident while assigning a severity rating from **Level 1 to Level 3** (Level 0 for non-emergencies). For the auxiliary traffic feature, the model detects the \#Traffic\_Jam tag to display map alerts without calculating severity levels. Evaluated on a held-out test set against the teacher reference labels using classification metrics (7-class accuracy, Macro-F1, Cohen's Kappa, QWK) and safety metrics (emergency recall, under-/over-triage). If both the local model and the cloud fallback fail, the report is marked Unclassified and placed at the top of the operator queue.
 
 **d) Non-Functional Requirements:**
 
@@ -99,7 +99,7 @@ The platform supports four primary user roles:
 * Software requirements engineering and workflow modeling for internal emergency and traffic response (BPMN, Use Cases).  
 * Real-time event-driven architecture using WebSocket for live map visualization and instantaneous dispatch signaling.  
 * Geospatial queries to identify nearest available rescue/patrol units within industrial park boundaries.  
-* Applied computer vision: integrating and evaluating Vision-Language Model APIs for multi-label hazard classification and severity scoring.  
+* Applied computer vision: teacher-student knowledge distillation and 4-bit QLoRA fine-tuning of a Vision-Language Model for multi-label hazard classification and severity scoring, with safety-oriented evaluation (under-triage, emergency recall).  
 * Mobile-first responsive frontend development (for workers and field staff) and Web Dashboard engineering for dispatch operators.  
 * Relational database schema design (PostgreSQL) for incident management, unit tracking, and state history logging.  
 * Functional, integration, and performance testing methodologies for real-time systems, along with empirical AI evaluation protocols.  
@@ -119,7 +119,7 @@ The platform supports four primary user roles:
 **g) Proposed Tasks:**
 
 * **TP1 \- Business Analysis & System Design (Whole team):** Survey internal park emergency and traffic procedures; define four actor roles; construct SRS, UI/UX designs, database schemas, API specs, and software architecture.  
-* **TP2 \- SOS Reporting App & Core AI Module:** Develop the worker mobile reporting client (SOS for fire/accident, traffic reporting); integrate Qwen2.5-VL for hazard classification and severity scoring (Levels 1–3); conduct model evaluations.  
+* **TP2 \- SOS Reporting App & Core AI Module:** Develop the worker mobile reporting client (SOS for fire/accident, traffic reporting); distill and integrate TriageVL-3B (4-bit QLoRA Qwen2.5-VL-3B-Instruct, Qwen2.5-VL-72B-Instruct teacher) for hazard classification and severity scoring (Levels 1–3) with Qwen3-VL-32B cloud fallback; conduct model evaluations.  
 * **TP3 \- Command Center Dispatch & Live Map:** Build the Web Dashboard, real-time Live Map via WebSocket, prioritized incident queue, and nearest-unit dispatch algorithms.  
 * **TP4 \- Rescue Staff App & Admin Module:** Build the field staff mobile client (job acceptance, navigation, digital closure) and the back-office escalation and asset management module.  
 * **TP5 \- Integration, Testing & Delivery (Whole team):** Conduct end-to-end integration across all clients, backend, and AI modules; execute functional, security, and performance testing; containerize via Docker, deploy the prototype, and finalize deliverables.
@@ -128,15 +128,14 @@ The platform supports four primary user roles:
 
 **a. Research Problem**
 
-* **RQ1:** How accurately and efficiently can a Vision-Language Model (Qwen2.5-VL) classify industrial park emergency hazards (fires, accidents) and detect traffic congestion, as well as score severity levels (Levels 1–3) from user-submitted media compared to human-labeled ground truth?  
-* **RQ2:** How does a Nearest-Available dispatch heuristic compare to a Load-Aware heuristic (accounting for existing unit task loads and transit times) regarding average response time and workload balance across internal rescue units in an industrial park?  
-* **RQ3:** To what extent does human-in-the-loop AI-assisted verification reduce operator time-to-dispatch compared to a traditional manual verification baseline in an industrial park context?
+* **RQ1:** How well does a 4-bit QLoRA Qwen2.5-VL-3B-Instruct student (TriageVL-3B), distilled from Qwen2.5-VL-72B-Instruct teacher labels, classify incident type (fire, accident, none), severity level (Levels 1–3) and the traffic-jam flag from user-submitted photos, measured by 7-class accuracy, Macro-F1, Cohen's Kappa, ordinal QWK, emergency recall and under-/over-triage rates against the teacher reference labels? (Product link: FR-OPR-02 AI-assisted severity triage and priority queueing.)  
+* **RQ2:** Can QLoRA distillation of structured JSON outputs and rationales run reliably on a local consumer GPU (RTX 3050 Ti, 4 GB VRAM, 384 px) inside an asynchronous FastAPI AI microservice integrated with the ASP.NET Core 9 backend and SignalR queue, with Qwen3-VL-32B cloud fallback and mandatory human verification, measured by JSON schema validity, end-to-end inference latency and VRAM footprint? (Product link: FR-CIT-01 SOS AI pre-screening, NFR-PERF fallback safety.)
 
 **b. Research Objectives**
 
-* Design and evaluate an AI-assisted pipeline using a Vision-Language Model tailored for classifying fire/accident emergencies, detecting traffic congestion, and scoring severity (Levels 1–3).  
-* Implement and benchmark two dispatch heuristics (Nearest-Available vs. Load-Aware) under simulated high-incident operational workloads within an industrial park.  
-* Quantify the reduction in operator dispatch decision time achieved through AI-assisted incident pre-filtering and prioritization compared to manual triage.
+* Distillation & Accuracy: Design and train TriageVL-3B, a 4-bit QLoRA-distilled Qwen2.5-VL-3B-Instruct model that outputs a strict 5-field JSON record (incident\_type, severity\_level, traffic\_jam, tags, description) aligned with the dispatch severity rubric.  
+* Safety-Oriented Evaluation: Evaluate both standard classification metrics and safety-critical operational metrics (under-triage, Level 3 downgrade rate, emergency recall) to identify failure modes that require human-in-the-loop oversight.  
+* Product Integration: Deploy the model on a consumer 4 GB GPU behind a cloud VLM fallback (Qwen3-VL-32B) and an 'Unclassified' top-priority queue state so that AI failure never downgrades an emergency.
 
 **c. Research Scope & Methodology**
 
@@ -144,18 +143,17 @@ The research scope is strictly confined to software-based decision support for i
 
 Core evaluation metrics:
 
-* Classification accuracy and F1-score for fire, accident, and traffic congestion tags.  
-* Severity scoring agreement (Levels 1–3) between the AI model and human evaluators using Weighted Cohen's Kappa.  
-* Mean incident-to-dispatch response time across comparative dispatch heuristics.  
-* Workload variance and balance among internal rescue/patrol units.  
-* Operator time-to-dispatch: AI-assisted workflow versus manual baseline.  
-   Experiments will utilize a labeled validation dataset of photos/videos depicting factory fires, electrical short circuits, industrial accidents, vehicle collisions, and internal traffic jams, combined with controlled dispatch simulations to assess operational performance.
+* 7-class accuracy (Fire L1–L3, Accident L1–L3, None; invalid JSON counted as error), Macro-F1 and Cohen's Kappa against the Qwen2.5-VL-72B-Instruct teacher reference labels.  
+* Ordinal severity agreement (exact, within ±1 level and Quadratic Weighted Kappa), emergency recall/precision and traffic-jam flag F1.  
+* Safety metrics: under-triage and over-triage rates, including the Level 3 downgrade rate.  
+* JSON schema validity (%), end-to-end inference latency (s) and VRAM footprint (GB) on the local RTX 3050 Ti (4 GB VRAM).  
+   Experiments use 27,030 fire, traffic-accident, congestion and hard-negative images pooled from public collections, annotated by Qwen2.5-VL-72B-Instruct and split 78% / 11% / 11% (train / validation / test); the training split is class-balanced to 15,000 samples (1,500 per class key). Training runs on an NVIDIA RTX 5090 with Unsloth, and deployment latency is measured on the RTX 3050 Ti at 384 px.
 
 **d. Expected Scientific Contribution**
 
-* A validated Vision-Language Model pipeline customized for emergency classification and severity assessment of industrial park fires and accidents, benchmarked against human annotations.  
-* Comparative empirical analysis of resource dispatch heuristics in a closed-campus operational environment.  
-* Quantitative operational evidence establishing the response-time benefits of human-in-the-loop AI verification over traditional manual dispatch methods.
+* A distilled, privacy-preserving severity triage model (TriageVL-3B) that runs on a consumer 4 GB GPU and outputs structured JSON with rationales, aligned with the park's dispatch severity rubric.  
+* A safety-oriented evaluation of the distilled model against its 72B teacher (classification, ordinal and under-/over-triage metrics) with error analysis of its failure modes.  
+* An integration pattern for AI triage in emergency dispatch: asynchronous inference, cloud fallback (Qwen3-VL-32B), an 'Unclassified' fail-safe queue state and mandatory operator verification.
 
 **4\. Other comments (propose all relative things if have):**
 
